@@ -1,5 +1,23 @@
 use super::*;
 
+/// 引导式邮箱登录：仅保存邮箱用于登录页预填，不保存密码/验证码。
+pub(crate) fn parse_login_email(raw: Option<&str>) -> Result<Option<String>, String> {
+  let Some(clean) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+    return Ok(None);
+  };
+  let valid = clean.len() <= 254
+    && !clean.chars().any(|c| c.is_whitespace() || c.is_control())
+    && clean
+      .split_once('@')
+      .is_some_and(|(local, domain)| {
+        !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.')
+      });
+  if !valid {
+    return Err("邮箱格式不正确".to_string());
+  }
+  Ok(Some(clean.to_string()))
+}
+
 impl SessionManager {
   pub async fn select_provider(
     self: &Arc<Self>,
@@ -65,6 +83,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
     raw_alias: &str,
+    raw_email: Option<&str>,
     raw_proxy_url: Option<&str>,
     raw_timezone: Option<&str>,
     raw_cookies: Option<&str>,
@@ -77,6 +96,7 @@ impl SessionManager {
         app,
         raw_provider,
         raw_alias,
+        raw_email,
         raw_proxy_url,
         raw_timezone,
         raw_cookies,
@@ -95,6 +115,7 @@ impl SessionManager {
     app: &AppHandle,
     raw_provider: &str,
     raw_alias: &str,
+    raw_email: Option<&str>,
     raw_proxy_url: Option<&str>,
     raw_timezone: Option<&str>,
     raw_cookies: Option<&str>,
@@ -109,8 +130,12 @@ impl SessionManager {
     if !spec.info.enabled {
       return Err(format!("{} 当前待接入，暂不支持添加内嵌账号", spec.info.name));
     }
+    let login_email = parse_login_email(raw_email)?;
     let trimmed = raw_alias.trim();
     let (alias, auto_alias) = if trimmed.is_empty() {
+      if let Some(email) = login_email.clone() {
+        (email, true)
+      } else
       if provider_id.is_custom() {
         let fallback_name = spec.info.short_name.trim();
         (
@@ -209,6 +234,7 @@ impl SessionManager {
         provider_id: provider_id.clone(),
         uuid: uuid.clone(),
         alias,
+        login_email,
         created_at_ms: now_ms(),
         auto_alias,
         proxy_url,
@@ -593,6 +619,7 @@ impl SessionManager {
     raw_provider: &str,
     raw_uuid: &str,
     raw_alias: &str,
+    raw_email: Option<&str>,
     raw_proxy_url: Option<&str>,
     raw_timezone: Option<&str>,
     raw_proxy_pool_id: Option<&str>,
@@ -622,6 +649,9 @@ impl SessionManager {
       .position(|a| a.provider_id == provider_id && a.uuid == uuid)
       .ok_or_else(|| "未找到匹配的账号记录".to_string())?;
     let mut updated = locked.store.accounts[index].clone();
+    if let Some(raw) = raw_email {
+      updated.login_email = parse_login_email(Some(raw))?;
+    }
     if !alias.is_empty() {
       updated.alias = alias.to_string();
       updated.auto_alias = false;

@@ -1514,6 +1514,7 @@ impl SessionManager {
     profile_dir: &std::path::Path,
     proxy_url: Option<&Url>,
     timezone: Option<&str>,
+    login_email: Option<&str>,
     webview_label: &str,
     view_instance_id: u64,
     allow_blank: Arc<AtomicBool>,
@@ -1647,6 +1648,48 @@ impl SessionManager {
           }, true);
         })();"#,
         );
+    }
+
+    // 引导式邮箱登录：仅在 muse.ai 登录页预填邮箱，验证码由用户本人输入；找不到输入框静默跳过。
+    if key_for_load.provider_id.is_muse() {
+      if let Some(email) = login_email.map(str::trim).filter(|s| !s.is_empty()) {
+        let email_json = serde_json::to_string(email).unwrap_or_else(|_| "\"\"".to_string());
+        builder = builder.initialization_script(format!(
+          r#"(() => {{
+            try {{
+              const email = {email_json};
+              if (!email) return;
+              let tries = 0;
+              const fill = () => {{
+                try {{
+                  const host = (location.hostname || '').toLowerCase();
+                  if (host !== 'muse.ai' && !host.endsWith('.muse.ai')) return true;
+                  const path = location.pathname || '';
+                  if (!/^\/(login|signin|signup|auth)\b/.test(path)) return true;
+                  const inputs = document.querySelectorAll('input[type="email"], input[autocomplete*="email" i], input[inputmode="email"], input[name*="email" i], input[id*="email" i], input[placeholder*="邮箱"], input[placeholder*="email" i], input[aria-label*="邮箱"], input[aria-label*="email" i]');
+                  for (const inp of inputs) {{
+                    if (!(inp instanceof HTMLInputElement) || inp.disabled || inp.readOnly) continue;
+                    if (inp.value && inp.value.trim()) return true;
+                    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                    if (setter) setter.call(inp, email); else inp.value = email;
+                    inp.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                    inp.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                    try {{ inp.focus(); }} catch (_) {{}}
+                    return true;
+                  }}
+                }} catch (_) {{ return true; }}
+                return false;
+              }};
+              const timer = setInterval(() => {{
+                tries += 1;
+                if (fill() || tries >= 40) clearInterval(timer);
+              }}, 500);
+              if (document.readyState !== 'loading') fill();
+              else document.addEventListener('DOMContentLoaded', fill, {{ once: true }});
+            }} catch (_) {{}}
+          }})();"#,
+        ));
+      }
     }
 
     let timezone_js = timezone.map(platform::build_timezone_override_init_js);
@@ -2075,7 +2118,7 @@ impl SessionManager {
   ) -> Result<(), String> {
     let main_win = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
     let (init_pos, init_size) = Self::initial_hidden_child_rect(&main_win);
-    let (proxy_url, timezone, provider_spec, desktop_bridge_js) = {
+    let (proxy_url, timezone, login_email, provider_spec, desktop_bridge_js) = {
         let locked = self.inner.lock().await;
         if !Self::is_view_instance_valid(&locked, key, view_instance_id) {
           return Ok(());
@@ -2109,6 +2152,7 @@ impl SessionManager {
         (
           Self::resolve_account_effective_proxy(&locked.store, account)?,
           account.timezone.clone(),
+          account.login_email.clone(),
           spec,
           bridge_js,
         )
@@ -2121,6 +2165,7 @@ impl SessionManager {
         profile_dir,
         proxy_url.as_ref(),
         timezone.as_deref(),
+        login_email.as_deref(),
         webview_label,
         view_instance_id,
         Arc::new(AtomicBool::new(true)),
@@ -2191,9 +2236,27 @@ impl SessionManager {
         .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, account)?;
       let timezone = account.timezone.clone();
+      let guided_login = key.provider_id.is_muse()
+        && account.auth_state == AuthState::LoggedOut
+        && account
+          .login_email
+          .as_deref()
+          .is_some_and(|s| !s.trim().is_empty());
       let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("非法 UUID: {err}"))?;
       let profile_dir = locked.app_data_dir.join("profiles").join(&key.uuid);
-      (proxy_url, timezone, uuid, profile_dir, pending_url.unwrap_or(spec.info.entry_url))
+      (
+        proxy_url,
+        timezone,
+        uuid,
+        profile_dir,
+        pending_url.unwrap_or_else(|| {
+          if guided_login {
+            "https://muse.ai/login".to_string()
+          } else {
+            spec.info.entry_url.clone()
+          }
+        }),
+      )
     };
     let uses_proxy = proxy_url.is_some();
 
@@ -4915,6 +4978,10 @@ impl SessionManager {
     let needs_cookie_check = !key.provider_id.is_custom()
       && (became_authenticated
         || (target.cookie_expires_at_ms.is_none() && !target.cookie_session_only));
+
+    if became_authenticated && key.provider_id.is_muse() {
+      locked.notice = Some(format!("{} 登录成功，账号已保存", target.alias));
+    }
 
     let snap_opt = if changed {
       if locked.persist_metadata().is_ok() {

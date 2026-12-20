@@ -424,6 +424,7 @@ export interface AccountRecord {
   providerId: ProviderId;
   uuid: string;
   alias: string;
+  loginEmail?: string | null;
   createdAtMs: number;
   autoAlias: boolean;
   proxyUrl: string | null;

@@ -241,6 +241,7 @@ function parseBatchCookieItems(
 
 type AccountDraft = {
   draft: string;
+  emailDraft?: string;
   proxyDraft: string;
   proxyViaRelayDraft?: boolean;
   proxyPoolIdDraft: string;
@@ -8652,6 +8653,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             </div>
           ` : ""}
           ${!isBatch ? `<input id="modal-alias-input" class="modal-input" maxlength="60" placeholder="${aliasPlaceholder}" aria-label="${tHtml("备注名称")}" value="${escapeHtml(modal.draft)}" ${saving ? "disabled" : ""} />` : ""}
+          ${!isBatch && (creating ? targetProviderId === "muse" : renameAcc?.providerId === "muse") ? `
+            <label class="modal-desc" for="modal-email-input">${tHtml("登录邮箱（可选，打开账号时自动预填到登录页，验证码由你本人输入）")}</label>
+            <input id="modal-email-input" class="modal-input" type="email" maxlength="254" placeholder="you@example.com" aria-label="${tHtml("登录邮箱")}" value="${escapeHtml(modal.emailDraft ?? "")}" autocomplete="off" spellcheck="false" ${saving ? "disabled" : ""} />
+          ` : ""}
           ${supportsProxy ? `
             ${pools.length > 0 ? `
               <label class="modal-desc" for="modal-proxy-pool-select">${tHtml("代理方式（绑定代理池或使用独立代理）")}</label>
@@ -15123,6 +15128,7 @@ function render(): void {
   const focusedInput = document.activeElement;
   const preservedInputIds = new Set([
     "modal-alias-input",
+    "modal-email-input",
     "modal-proxy-input",
     "modal-timezone-input",
     "modal-shortcut-input",
@@ -16133,6 +16139,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       kind: "add",
       providerId: targetPid,
       draft: "",
+      emailDraft: "",
       proxyDraft: "",
       proxyViaRelayDraft: false,
       proxyPoolIdDraft: "",
@@ -20994,7 +21001,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   });
 
   const openAddModal = async () => {
-    await setModal({ kind: "add", providerId: provider.id, draft: "", proxyDraft: "", proxyViaRelayDraft: false, proxyPoolIdDraft: "", proxyPoolNodeIdDraft: "", timezoneDraft: "", cookieDraft: "" });
+    await setModal({ kind: "add", providerId: provider.id, draft: "", emailDraft: "", proxyDraft: "", proxyViaRelayDraft: false, proxyPoolIdDraft: "", proxyPoolNodeIdDraft: "", timezoneDraft: "", cookieDraft: "" });
   };
   document.querySelector("#add-account-btn")?.addEventListener("click", openAddModal);
   document.querySelector("#stage-add-btn")?.addEventListener("click", openAddModal);
@@ -21959,6 +21966,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           kind: "rename",
           account: acc,
           draft: acc.autoAlias ? "" : acc.alias,
+          emailDraft: acc.loginEmail ?? "",
           proxyDraft: acc.proxyUrl ?? "",
           proxyViaRelayDraft: Boolean(acc.proxyViaRelay),
           proxyPoolIdDraft: acc.proxyPoolId ?? "",
@@ -24598,7 +24606,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document
     .querySelectorAll<HTMLInputElement>(
-      "#modal-alias-input, #modal-proxy-input, #modal-timezone-input, #modal-shortcut-input, #modal-group-name-input"
+      "#modal-alias-input, #modal-email-input, #modal-proxy-input, #modal-timezone-input, #modal-shortcut-input, #modal-group-name-input"
     )
     .forEach((input) => {
       input.addEventListener("input", () => {
@@ -24609,6 +24617,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             document.querySelector("#proxy-test-result")?.remove();
           } else if (input.id === "modal-timezone-input") {
             modal.timezoneDraft = input.value;
+          } else if (input.id === "modal-email-input") {
+            modal.emailDraft = input.value;
           } else {
             modal.draft = input.value;
           }
@@ -24740,6 +24750,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           ? await callCommand("add_account", {
             providerId: currentModal.providerId,
             alias,
+            email: (currentModal.emailDraft ?? "").trim() || undefined,
             proxyUrl: proxyUrl ?? "",
             timezone,
             rawCookies: rawCookies || undefined,
@@ -24751,6 +24762,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             providerId: currentModal.account.providerId,
             uuid: currentModal.account.uuid,
             alias,
+            email: (currentModal.emailDraft ?? "").trim(),
             proxyUrl: proxyUrl ?? "",
             timezone,
             proxyPoolId: supportsProxy ? proxyPoolId ?? "" : undefined,
