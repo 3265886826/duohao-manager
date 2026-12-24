@@ -420,6 +420,12 @@ export interface CueAgentProfile {
   rolePrompt?: string | null;
 }
 
+export interface FingerprintProfile {
+  enabled: boolean; seed: number; userAgent: string; platform: string;
+  language: string; languages: string[]; screenWidth: number; screenHeight: number;
+  devicePixelRatioX100: number; hardwareConcurrency: number; deviceMemoryGb: number;
+  webglVendor: string; webglRenderer: string;
+}
 export interface AccountRecord {
   providerId: ProviderId;
   uuid: string;
@@ -443,6 +449,7 @@ export interface AccountRecord {
   lightweightChat?: boolean;
   cueAgents?: CueAgentProfile[];
   activeCueAgentUid?: string | null;
+  fingerprint?: FingerprintProfile | null;
 }
 
 export interface ConflictItem {

@@ -1515,6 +1515,7 @@ impl SessionManager {
     proxy_url: Option<&Url>,
     timezone: Option<&str>,
     login_email: Option<&str>,
+    fingerprint: Option<&crate::fingerprint::FingerprintProfile>,
     webview_label: &str,
     view_instance_id: u64,
     allow_blank: Arc<AtomicBool>,
@@ -1692,6 +1693,11 @@ impl SessionManager {
       }
     }
 
+    if let Some(fp) = fingerprint.filter(|f| f.enabled) {
+      builder = builder
+        .user_agent(&fp.user_agent)
+        .initialization_script(fp.build_init_js());
+    }
     let timezone_js = timezone.map(platform::build_timezone_override_init_js);
     #[cfg(not(windows))]
     if let Some(ref tz_script) = timezone_js {
@@ -2118,7 +2124,7 @@ impl SessionManager {
   ) -> Result<(), String> {
     let main_win = app.get_window("main").ok_or_else(|| "主窗口不存在".to_string())?;
     let (init_pos, init_size) = Self::initial_hidden_child_rect(&main_win);
-    let (proxy_url, timezone, login_email, provider_spec, desktop_bridge_js) = {
+    let (proxy_url, timezone, login_email, fingerprint, provider_spec, desktop_bridge_js) = {
         let locked = self.inner.lock().await;
         if !Self::is_view_instance_valid(&locked, key, view_instance_id) {
           return Ok(());
@@ -2153,6 +2159,7 @@ impl SessionManager {
           Self::resolve_account_effective_proxy(&locked.store, account)?,
           account.timezone.clone(),
           account.login_email.clone(),
+          account.fingerprint.clone(),
           spec,
           bridge_js,
         )
@@ -2166,6 +2173,7 @@ impl SessionManager {
         proxy_url.as_ref(),
         timezone.as_deref(),
         login_email.as_deref(),
+        fingerprint.as_ref(),
         webview_label,
         view_instance_id,
         Arc::new(AtomicBool::new(true)),

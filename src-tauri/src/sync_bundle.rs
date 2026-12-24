@@ -2392,6 +2392,7 @@ mod tests {
         lightweight_chat: false,
         cue_agents: Vec::new(),
         active_cue_agent_uid: None,
+        fingerprint: None,
       }],
       account_cookies: cookies,
       dot_oauth_credentials: BTreeMap::new(),

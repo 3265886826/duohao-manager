@@ -260,6 +260,7 @@ type AccountDraft = {
   proxyTestResult?: ProxyTestResult | null;
   confirmClear?: boolean;
   lightweightChat?: boolean;
+  fingerprintDraft?: boolean;
 };
 
 const TIMEZONE_PRESETS: Array<{ label: string; value: string }> = [
@@ -8741,6 +8742,12 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <label class="modal-check-row">
               <input id="modal-lightweight-toggle" class="setting-checkbox" type="checkbox" ${modal.lightweightChat ? "checked" : ""} ${saving ? "disabled" : ""} />
               <span>${tHtml("原生轻量单聊模式（直接用协议卡片对话并释放右侧 WebView 内存；遇到授权确认或复杂网页操作时可随时切回网页端）")}</span>
+            </label>
+          ` : ""}
+          ${!creating ? `
+            <label class="modal-check-row">
+              <input id="modal-fingerprint-toggle" class="setting-checkbox" type="checkbox" ${modal.fingerprintDraft ? "checked" : ""} ${saving ? "disabled" : ""} />
+              <span>${tHtml("启用指纹环境（每环境固定 UA/语言/分辨率/硬件/WebGL/Canvas 噪声，配合独立 profile 与代理；改动后页面重载）")}</span>
             </label>
           ` : ""}
           ${cookieInfo ? `<div class="cookie-detail-box ${cookieInfo.tone}" title="${escapeHtml(cookieInfo.tooltip)}"><span class="cookie-expiry-dot"></span><span>${escapeHtml(cookieInfo.detailText)}</span></div>` : ""}
@@ -21974,6 +21981,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           timezoneDraft: acc.timezone ?? "",
           cookieDraft: "",
           lightweightChat: Boolean(acc.lightweightChat),
+          fingerprintDraft: Boolean(acc.fingerprint?.enabled),
         });
       }
     });
@@ -24532,7 +24540,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     render();
   });
 
-  document
+    document.querySelector<HTMLInputElement>("#modal-fingerprint-toggle")?.addEventListener("change", (ev) => { if (modal.kind === "rename") modal.fingerprintDraft = (ev.target as HTMLInputElement).checked; });
+document
     .querySelector<HTMLInputElement>("#modal-lightweight-toggle")
     ?.addEventListener("change", (ev) => {
       if (modal.kind !== "rename") return;
@@ -24768,6 +24777,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             proxyPoolId: supportsProxy ? proxyPoolId ?? "" : undefined,
             proxyPoolNodeId: supportsProxy ? proxyPoolNodeId ?? "" : undefined,
             proxyViaRelay,
+            fingerprintEnabled: Boolean(currentModal.fingerprintDraft),
           });
         if (
           saved &&

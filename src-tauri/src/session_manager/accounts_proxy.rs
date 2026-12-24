@@ -90,6 +90,7 @@ impl SessionManager {
     raw_proxy_pool_id: Option<&str>,
     raw_proxy_pool_node_id: Option<&str>,
     proxy_via_relay: Option<bool>,
+    fingerprint_enabled: Option<bool>,
   ) -> Result<ManagerSnapshot, String> {
     let (snap_opt, _, _, _) = self
       .add_account_inner(
@@ -258,6 +259,7 @@ impl SessionManager {
         lightweight_chat: provider_id.is_xiaodou() || provider_id.is_dot(),
         cue_agents: Vec::new(),
         active_cue_agent_uid: None,
+        fingerprint: Some(crate::fingerprint::FingerprintProfile::generate(&uuid)),
       };
       if new_record.proxy_pool_id.is_some() {
         if let Ok(Some(eff)) = Self::resolve_account_effective_proxy(&locked.store, &new_record) {
@@ -703,6 +705,12 @@ impl SessionManager {
       updated.proxy_via_relay = false;
     }
 
+    if let Some(enabled) = fingerprint_enabled {
+      let fp = updated.fingerprint.get_or_insert_with(|| {
+        crate::fingerprint::FingerprintProfile::generate(&updated.uuid)
+      });
+      fp.enabled = enabled;
+    }
     if let Some(tz) = timezone_update {
       updated.timezone = tz;
     }
@@ -710,7 +718,8 @@ impl SessionManager {
       || updated.proxy_via_relay != locked.store.accounts[index].proxy_via_relay
       || updated.proxy_pool_id != locked.store.accounts[index].proxy_pool_id
       || updated.proxy_pool_node_id != locked.store.accounts[index].proxy_pool_node_id;
-    let timezone_changed = updated.timezone != locked.store.accounts[index].timezone;
+    let timezone_changed = updated.timezone != locked.store.accounts[index].timezone
+      || updated.fingerprint != locked.store.accounts[index].fingerprint;
     if (proxy_changed || timezone_changed) && !locked.conflicts.is_empty() {
       return Err("请先处理 UUID 归属冲突后再修改代理或时区".to_string());
     }

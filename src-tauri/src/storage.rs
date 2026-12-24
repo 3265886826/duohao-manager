@@ -980,6 +980,8 @@ pub struct AccountRecord {
   pub cue_agents: Vec<CueAgentProfile>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub active_cue_agent_uid: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub fingerprint: Option<crate::fingerprint::FingerprintProfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

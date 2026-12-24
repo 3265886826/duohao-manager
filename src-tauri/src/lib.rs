@@ -3,6 +3,7 @@ mod browser_bridge;
 mod desktop_tools;
 mod doc_extract;
 mod extensions;
+mod fingerprint;
 mod group_orchestrator;
 mod group_transport;
 #[cfg(desktop)]
@@ -120,6 +121,7 @@ async fn rename_account(
   proxy_pool_id: Option<String>,
   proxy_pool_node_id: Option<String>,
   proxy_via_relay: Option<bool>,
+  fingerprint_enabled: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   mgr
     .update_account_settings(
@@ -133,6 +135,7 @@ async fn rename_account(
       proxy_pool_id.as_deref(),
       proxy_pool_node_id.as_deref(),
       proxy_via_relay,
+      fingerprint_enabled,
     )
     .await
 }
