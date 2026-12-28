@@ -13,6 +13,11 @@ pub struct ParsedNoteAction {
 }
 
 pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
+  build_note_index_prompt_limited(notes, false)
+}
+
+/// 省 token 版：只带最近 10 篇、摘要 30 字、协议精简。
+pub fn build_note_index_prompt_limited(notes: &[NoteRecord], saver: bool) -> String {
   let mut sorted: Vec<&NoteRecord> = notes.iter().collect();
   sorted.sort_by(|a, b| {
     b.pinned
@@ -24,7 +29,7 @@ pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
   if sorted.is_empty() {
     lines.push("（当前笔记本为空）".to_string());
   } else {
-    for note in sorted.into_iter().take(30) {
+    for note in sorted.into_iter().take(if saver { 10 } else { 30 }) {
       let tags_str = if note.tags.is_empty() {
         String::new()
       } else {
@@ -44,7 +49,7 @@ pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-      let snippet: String = flat.chars().take(60).collect();
+      let snippet: String = flat.chars().take(if saver { 30 } else { 60 }).collect();
       let pin_mark = if note.pinned { "★ " } else { "" };
       lines.push(format!(
         "- [id:{}] {}{}{} | 摘要：{}",
@@ -53,6 +58,12 @@ pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
     }
   }
 
+  if saver {
+    return format!(
+      "[笔记本目录]\n{}\n用户明确要求记/读/改笔记时才附 ```note_action 代码块，格式 {{"action":"create|append|read|replace|delete","noteId":"ID","title":"标题","content":"正文"}}，最多5个。",
+      lines.join("\n")
+    );
+  }
   format!(
     "[全局笔记本目录]\n{}\n\n[笔记本读写协议]\n当且仅当用户明确要求读取、记录、整理、修改或删除笔记，或需要把重要结论沉淀到笔记本时，可在回复中附带 ```note_action 代码块（普通问答不要随意修改笔记）：\n- 新建：{{\"action\":\"create\",\"title\":\"标题\",\"content\":\"Markdown正文\",\"tags\":[\"标签\"],\"pinned\":false}}\n- 追加：{{\"action\":\"append\",\"noteId\":\"笔记ID\",\"title\":\"或按标题匹配\",\"content\":\"追加内容\"}}\n- 改写（需用户确认）：{{\"action\":\"replace\",\"noteId\":\"笔记ID\",\"title\":\"可选新标题\",\"content\":\"完整新正文\",\"tags\":[\"可选\"]}}\n- 删除（需用户确认）：{{\"action\":\"delete\",\"noteId\":\"笔记ID\",\"title\":\"或按标题匹配\"}}\n- 读取全文（系统会自动把全文回喂给你继续作答）：{{\"action\":\"read\",\"noteId\":\"笔记ID\",\"title\":\"或按标题匹配\"}}\n支持单对象、JSON 数组或 {{\"actions\":[...]}}，单次回复最多执行 5 个动作。",
     lines.join("\n")

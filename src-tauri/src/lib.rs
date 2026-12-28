@@ -1491,6 +1491,32 @@ async fn set_ai_note_access(
 }
 
 #[tauri::command]
+async fn set_token_saver(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  enabled: bool,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以切换省 token 模式".to_string());
+  }
+  mgr.set_token_saver(&app, enabled).await
+}
+
+#[tauri::command]
+async fn set_browser_chat_mode(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  enabled: bool,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以切换聊天模式".to_string());
+  }
+  mgr.set_browser_chat_mode(&app, enabled).await
+}
+
+#[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn resolve_ai_note_action(
   app: AppHandle,
@@ -3330,6 +3356,8 @@ pub fn run() {
       delete_note,
       export_note_markdown,
       set_ai_note_access,
+      set_token_saver,
+      set_browser_chat_mode,
       resolve_ai_note_action,
       undo_ai_note_action,
       add_custom_provider,

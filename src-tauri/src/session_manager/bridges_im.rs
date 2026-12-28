@@ -1029,7 +1029,7 @@ impl SessionManager {
     if !locked.store.settings.ai_note_access_enabled {
       return None;
     }
-    Some(note_agent::build_note_index_prompt(&locked.store.notes))
+    Some(note_agent::build_note_index_prompt_limited(&locked.store.notes, locked.store.settings.token_saver_enabled))
   }
 
   #[cfg(desktop)]

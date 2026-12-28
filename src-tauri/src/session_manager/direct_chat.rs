@@ -502,17 +502,26 @@ impl SessionManager {
   }
 
   pub(super) fn build_muse_direct_prompt(messages: &[GroupChatMessage], latest_user_content: &str) -> Option<String> {
+    Self::build_muse_direct_prompt_limited(messages, latest_user_content, 6, 600)
+  }
+
+  pub(super) fn build_muse_direct_prompt_limited(
+    messages: &[GroupChatMessage],
+    latest_user_content: &str,
+    max_msgs: usize,
+    max_chars: usize,
+  ) -> Option<String> {
     let history: Vec<String> = messages
       .iter()
       .rev()
       .filter(|m| m.status == GroupReplyStatus::Done && !m.content.trim().is_empty())
-      .take(6)
+      .take(max_msgs)
       .collect::<Vec<_>>()
       .into_iter()
       .rev()
       .map(|m| {
         let speaker = if m.role == "user" { "用户" } else { "助手" };
-        let snippet = m.content.trim().chars().take(600).collect::<String>();
+        let snippet = m.content.trim().chars().take(max_chars).collect::<String>();
         format!("{}: {}", speaker, snippet)
       })
       .collect();
@@ -1508,7 +1517,13 @@ impl SessionManager {
         } else {
           content.as_str()
         };
-        Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages, base_p)
+        if locked.store.settings.browser_chat_mode {
+          None
+        } else if locked.store.settings.token_saver_enabled {
+          Self::build_muse_direct_prompt_limited(&locked.store.cue_direct_chats[pos].messages, base_p, 2, 200)
+        } else {
+          Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages, base_p)
+        }
           .or_else(|| {
             if content.is_empty() && !atts.is_empty() {
               Some(base_p.to_string())
@@ -1523,8 +1538,8 @@ impl SessionManager {
       } else {
         None
       };
-      if locked.store.settings.ai_note_access_enabled {
-        let note_prefix = note_agent::build_note_index_prompt(&locked.store.notes);
+      if locked.store.settings.ai_note_access_enabled && !locked.store.settings.browser_chat_mode {
+        let note_prefix = note_agent::build_note_index_prompt_limited(&locked.store.notes, locked.store.settings.token_saver_enabled);
         let base_user = ctx_prompt.take().unwrap_or_else(|| {
           if content.is_empty() && !atts.is_empty() {
             "请查看并处理我上传的附件。".to_string()
@@ -1534,7 +1549,7 @@ impl SessionManager {
         });
         ctx_prompt = Some(format!("{note_prefix}\n\n{base_user}"));
       }
-      if !key.provider_id.is_external() {
+      if !key.provider_id.is_external() && !locked.store.settings.browser_chat_mode {
         if let Some(cu_prefix) = Self::build_context_desktop_prompt(&locked) {
           let chat_key = format!("direct:{}:{}", key.provider_id.as_str(), uuid);
           crate::desktop_tools::reset_chat_desktop_session(&chat_key);
@@ -3287,7 +3302,13 @@ impl SessionManager {
         } else {
           prompt.as_str()
         };
-        Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages[..msg_idx], base_p)
+        if locked.store.settings.browser_chat_mode {
+          None
+        } else if locked.store.settings.token_saver_enabled {
+          Self::build_muse_direct_prompt_limited(&locked.store.cue_direct_chats[pos].messages[..msg_idx], base_p, 2, 200)
+        } else {
+          Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages[..msg_idx], base_p)
+        }
           .or_else(|| {
             if prompt.is_empty() && !retry_atts.is_empty() {
               Some(base_p.to_string())
@@ -3302,8 +3323,8 @@ impl SessionManager {
       } else {
         None
       };
-      if locked.store.settings.ai_note_access_enabled {
-        let note_prefix = note_agent::build_note_index_prompt(&locked.store.notes);
+      if locked.store.settings.ai_note_access_enabled && !locked.store.settings.browser_chat_mode {
+        let note_prefix = note_agent::build_note_index_prompt_limited(&locked.store.notes, locked.store.settings.token_saver_enabled);
         let base_user = ctx_prompt.take().unwrap_or_else(|| {
           if prompt.is_empty() && !retry_atts.is_empty() {
             "请查看并处理我上传的附件。".to_string()
@@ -3313,7 +3334,7 @@ impl SessionManager {
         });
         ctx_prompt = Some(format!("{note_prefix}\n\n{base_user}"));
       }
-      if !key.provider_id.is_external() {
+      if !key.provider_id.is_external() && !locked.store.settings.browser_chat_mode {
         if let Some(cu_prefix) = Self::build_context_desktop_prompt(&locked) {
           let chat_key = format!("direct:{}:{}", key.provider_id.as_str(), uuid);
           crate::desktop_tools::reset_chat_desktop_session(&chat_key);

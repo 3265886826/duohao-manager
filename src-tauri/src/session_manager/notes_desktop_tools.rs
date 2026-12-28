@@ -253,6 +253,43 @@ impl SessionManager {
     Ok(snap)
   }
 
+  pub async fn set_token_saver(
+    &self,
+    app: &AppHandle,
+    enabled: bool,
+  ) -> Result<ManagerSnapshot, String> {
+    let snap = {
+      let mut locked = self.inner.lock().await;
+      if locked.store.settings.token_saver_enabled != enabled {
+        locked.store.settings.token_saver_enabled = enabled;
+        locked.persist_metadata()?;
+        self.mark_store_dirty();
+      }
+      Self::snapshot_from_locked(&locked)
+    };
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
+  /// 浏览器模式开关（记住选择，持久化在 settings）。
+  pub async fn set_browser_chat_mode(
+    &self,
+    app: &AppHandle,
+    enabled: bool,
+  ) -> Result<ManagerSnapshot, String> {
+    let snap = {
+      let mut locked = self.inner.lock().await;
+      if locked.store.settings.browser_chat_mode != enabled {
+        locked.store.settings.browser_chat_mode = enabled;
+        locked.persist_metadata()?;
+        self.mark_store_dirty();
+      }
+      Self::snapshot_from_locked(&locked)
+    };
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
   pub(super) fn find_message_mut_locked<'a>(
     store: &'a mut AccountsStoreFile,
     scope: &str,

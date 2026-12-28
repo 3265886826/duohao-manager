@@ -3950,9 +3950,14 @@ impl SessionManager {
       None
     };
 
-    let enabled_skills: Vec<&GroupSharedSkill> =
-      group.shared_skills.iter().filter(|s| s.enabled).collect();
-    let has_shared_ctx = !group.shared_context.trim().is_empty();
+    let token_saver = locked.store.settings.token_saver_enabled;
+    let browser_mode = locked.store.settings.browser_chat_mode;
+    let enabled_skills: Vec<&GroupSharedSkill> = if browser_mode {
+      Vec::new()
+    } else {
+      group.shared_skills.iter().filter(|s| s.enabled).collect()
+    };
+    let has_shared_ctx = !browser_mode && !group.shared_context.trim().is_empty();
     let stage_clean = stage_instruction.map(str::trim).filter(|s| !s.is_empty());
 
     let format_skill_lines = |max_chars: usize| -> Vec<String> {
@@ -3973,12 +3978,12 @@ impl SessionManager {
     let is_webview_parallel = !member_key.provider_id.is_external()
       && group.workflow_mode == GroupWorkflowMode::Parallel
       && stage_clean.is_none();
-    let note_section = if locked.store.settings.ai_note_access_enabled {
-      Some(note_agent::build_note_index_prompt(&locked.store.notes))
+    let note_section = if locked.store.settings.ai_note_access_enabled && !browser_mode {
+      Some(note_agent::build_note_index_prompt_limited(&locked.store.notes, token_saver))
     } else {
       None
     };
-    let desktop_section = if !member_key.provider_id.is_external() {
+    let desktop_section = if !member_key.provider_id.is_external() && !browser_mode {
       Self::build_context_desktop_prompt(&locked)
     } else {
       None
@@ -4141,14 +4146,14 @@ impl SessionManager {
         }
         if has_shared_ctx {
           let ctx_snip = if is_hark {
-            Self::sanitize_shared_context_for_hark(&group.shared_context)
+            Self::sanitize_shared_context_for_hark(&group.shared_context).chars().take(if token_saver { 800 } else { 3000 }).collect::<String>()
           } else {
-            Self::sanitize_shared_context_for_prompt(&group.shared_context)
+            Self::sanitize_shared_context_for_prompt(&group.shared_context).chars().take(if token_saver { 800 } else { 3000 }).collect::<String>()
           };
           sys_sections.push(format!("参考背景：\n{ctx_snip}"));
         }
         if !enabled_skills.is_empty() {
-          let skill_lines = format_skill_lines(4000);
+          let skill_lines = format_skill_lines(if token_saver { 1000 } else { 4000 });
           if !skill_lines.is_empty() {
             sys_sections.push(format!("回答要求：\n{}", skill_lines.join("\n")));
           }
@@ -4320,9 +4325,9 @@ impl SessionManager {
       }
       if has_shared_ctx {
         let ctx_snip = if is_hark {
-          Self::sanitize_shared_context_for_hark(&group.shared_context)
+          Self::sanitize_shared_context_for_hark(&group.shared_context).chars().take(if token_saver { 800 } else { 3000 }).collect::<String>()
         } else {
-          Self::sanitize_shared_context_for_prompt(&group.shared_context)
+          Self::sanitize_shared_context_for_prompt(&group.shared_context).chars().take(if token_saver { 800 } else { 3000 }).collect::<String>()
         };
         if is_commander_stage && is_hark {
           sys_sections.push(format!("参考背景：\n{ctx_snip}"));
@@ -4331,7 +4336,7 @@ impl SessionManager {
         }
       }
       if !enabled_skills.is_empty() {
-        let skill_lines = format_skill_lines(4000);
+        let skill_lines = format_skill_lines(if token_saver { 1000 } else { 4000 });
         if !skill_lines.is_empty() {
           if is_commander_stage && is_hark {
             sys_sections.push(format!("输出要求：\n{}", skill_lines.join("\n")));

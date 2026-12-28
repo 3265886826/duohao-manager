@@ -5109,6 +5109,13 @@ function renderDesktopNotesTab(state: ManagerSnapshot, query: string): string {
         </span>
         <input type="checkbox" class="setting-checkbox" data-ai-note-access-toggle="1" ${state.settings.aiNoteAccessEnabled ? "checked" : ""} />
       </label>
+      <label class="ai-note-toggle-row ${state.settings.tokenSaverEnabled !== false ? "is-on" : ""}">
+        <span class="ai-note-toggle-text">
+          <strong>${tHtml("省 token 模式")}</strong>
+          <small>${tHtml("默认开：历史只带最近 2 条、笔记目录/群共享上下文截断；关闭恢复完整上下文")}</small>
+        </span>
+        <input type="checkbox" class="setting-checkbox" data-token-saver-toggle="1" ${state.settings.tokenSaverEnabled !== false ? "checked" : ""} />
+      </label>
       ${
         filtered.length === 0
           ? `<div class="wx-empty-col">
@@ -12735,6 +12742,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
           <button id="direct-search-toggle-btn" class="btn ${directSearchOpen ? "primary" : ""}" type="button" title="${tHtml("搜索当前对话")}">${ICON_SEARCH}</button>
           <button id="direct-export-md-btn" class="btn" type="button" title="${tHtml("导出为 Markdown")}" ${allMessages.length === 0 ? "disabled" : ""}>${ICON_EXPORT}</button>
           ${hasTopics ? `<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="btn ${directTopicsOpen ? "primary" : ""}" type="button" title="${tHtml("切换历史话题")}">${ICON_HISTORY}<span>${tHtml("话题({0})", archivedTopics.length)}</span></button>${topicsPopoverHtml}</div>` : ""}
+          <button class="btn ${state.settings.browserChatMode ? "primary" : ""}" data-chat-mode-toggle="1" type="button" title="${tHtml("浏览器模式：像网页聊天，只发最新一条、短上下文、单轮简洁回复，省 token；Agent 模式：全功能多步执行")}">${state.settings.browserChatMode ? tHtml("浏览器模式") : tHtml("Agent 模式")}</button>
           <button id="cue-direct-new-topic-btn" class="btn" type="button" ${!canNewTopic || cueStageBusy ? "disabled" : ""}>${tHtml("新对话")}</button>
           ${cfg.extraHeaderActionsHtml}
           ${cfg.logoutBtnHtml ?? ""}
@@ -12758,6 +12766,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
         <div class="group-header-actions cue-direct-actions wx-mob-hdr-ops">
           <button id="direct-search-toggle-btn" class="wx-hdr-btn icon-only ${directSearchOpen ? "active" : ""}" type="button" title="${tHtml("搜索当前对话")}">${ICON_SEARCH}</button>
           ${hasTopics ? `<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="wx-hdr-btn ${directTopicsOpen ? "active" : ""}" type="button" title="${tHtml("历史话题")}">${tHtml("话题({0})", archivedTopics.length)}</button>${topicsPopoverHtml}</div>` : ""}
+          <button class="btn ${state.settings.browserChatMode ? "primary" : ""}" data-chat-mode-toggle="1" type="button" title="${tHtml("浏览器模式：像网页聊天，只发最新一条、短上下文、单轮简洁回复，省 token；Agent 模式：全功能多步执行")}">${state.settings.browserChatMode ? tHtml("浏览器模式") : tHtml("Agent 模式")}</button>
           <button id="cue-direct-new-topic-btn" class="wx-hdr-btn" type="button" ${!canNewTopic || cueStageBusy ? "disabled" : ""}>${tHtml("新对话")}</button>
           ${cfg.extraHeaderActionsHtml}
           ${cfg.logoutBtnHtml ?? ""}
@@ -14802,6 +14811,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
       </div>
       <div class="group-header-actions wx-group-hdr-ops">
         <button id="group-search-toggle-btn" class="wx-hdr-btn icon-only ${groupSearchOpen ? "active" : ""}" type="button" title="${tHtml("搜索群聊消息")}">${ICON_SEARCH}</button>
+        <button class="wx-hdr-btn ${state.settings.browserChatMode ? "active" : ""}" data-chat-mode-toggle="1" type="button" title="${tHtml("浏览器模式省 token / Agent 模式全功能")}">${state.settings.browserChatMode ? tHtml("浏览器模式") : tHtml("Agent 模式")}</button>
         <button id="group-knowledge-btn" class="wx-hdr-btn ${knowledgeCount > 0 ? "active" : ""}" type="button" title="${tHtml("共享上下文与技能")}">${tHtml("知识库{0}", knowledgeCount > 0 ? ` (${knowledgeCount})` : "")}</button>
       </div>
     </div>
@@ -25274,6 +25284,33 @@ document
           snapshot.notice = String(err);
           rerenderPreservingScroll();
         }
+      }
+    });
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-token-saver-toggle]").forEach((cb) => {
+    cb.addEventListener("change", async () => {
+      const enabled = cb.checked;
+      try {
+        snapshot = await invoke<ManagerSnapshot>("set_token_saver", { enabled });
+        snapshot.notice = enabled ? t("已开启省 token 模式") : t("已关闭省 token 模式");
+        rerenderPreservingScroll();
+      } catch (err) {
+        cb.checked = !enabled;
+        if (snapshot) { snapshot.notice = String(err); rerenderPreservingScroll(); }
+      }
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-chat-mode-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const enabled = !(snapshot?.settings.browserChatMode ?? false);
+      try {
+        snapshot = await invoke<ManagerSnapshot>("set_browser_chat_mode", { enabled });
+        snapshot.notice = enabled
+          ? t("已切到浏览器模式：短上下文、单轮回复、省 token")
+          : t("已切到 Agent 模式：全功能多步执行");
+        rerenderPreservingScroll();
+      } catch (err) {
+        if (snapshot) { snapshot.notice = String(err); rerenderPreservingScroll(); }
       }
     });
   });

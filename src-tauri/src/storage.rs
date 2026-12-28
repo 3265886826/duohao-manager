@@ -768,6 +768,12 @@ pub struct AppSettings {
   pub notify_only_when_background: bool,
   #[serde(default)]
   pub ai_note_access_enabled: bool,
+  /// 省 token 模式（默认开）：截断历史回放/笔记目录/群共享上下文。
+  #[serde(default = "default_true")]
+  pub token_saver_enabled: bool,
+  /// 浏览器模式：像网页聊天，只发最新一条、无笔记/桌面工具前缀、单轮简洁回复。
+  #[serde(default)]
+  pub browser_chat_mode: bool,
   #[serde(default)]
   pub relay_proxy: RelayProxyConfig,
   #[serde(default)]
@@ -817,6 +823,8 @@ impl Default for AppSettings {
       reply_sound_custom_data_url: None,
       notify_only_when_background: false,
       ai_note_access_enabled: false,
+      token_saver_enabled: true,
+      browser_chat_mode: false,
       relay_proxy: RelayProxyConfig::default(),
       webdav: WebDavConfig::default(),
       browser_bridge: BrowserBridgeConfig::default(),

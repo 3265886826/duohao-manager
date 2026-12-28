@@ -3240,10 +3240,15 @@ impl SessionManager {
             } else {
               clean_content.as_str()
             };
-            let mut ctx_prompt =
-              Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages, base_p);
-            if locked.store.settings.ai_note_access_enabled {
-              let note_prefix = note_agent::build_note_index_prompt(&locked.store.notes);
+            let mut ctx_prompt = if locked.store.settings.browser_chat_mode {
+              None
+            } else if locked.store.settings.token_saver_enabled {
+              Self::build_muse_direct_prompt_limited(&locked.store.cue_direct_chats[pos].messages, base_p, 2, 200)
+            } else {
+              Self::build_muse_direct_prompt(&locked.store.cue_direct_chats[pos].messages, base_p)
+            };
+            if locked.store.settings.ai_note_access_enabled && !locked.store.settings.browser_chat_mode {
+              let note_prefix = note_agent::build_note_index_prompt_limited(&locked.store.notes, locked.store.settings.token_saver_enabled);
               let base_user = ctx_prompt.take().unwrap_or_else(|| base_p.to_string());
               ctx_prompt = Some(format!("{note_prefix}\n\n{base_user}"));
             }
