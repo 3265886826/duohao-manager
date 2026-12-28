@@ -60,7 +60,7 @@ pub fn build_note_index_prompt_limited(notes: &[NoteRecord], saver: bool) -> Str
 
   if saver {
     return format!(
-      "[笔记本目录]\n{}\n用户明确要求记/读/改笔记时才附 ```note_action 代码块，格式 {{"action":"create|append|read|replace|delete","noteId":"ID","title":"标题","content":"正文"}}，最多5个。",
+      "[笔记本目录]\n{}\n用户明确要求记/读/改笔记时才附 ```note_action 代码块，格式 {{\"action\":\"create|append|read|replace|delete\",\"noteId\":\"ID\",\"title\":\"标题\",\"content\":\"正文\"}}，最多5个。",
       lines.join("\n")
     );
   }
