@@ -21,7 +21,8 @@ rc = silent_install()
 check("silent install rc=0", rc == 0, f"rc={rc}")
 time.sleep(3)
 
-roots = [os.path.expandvars(r"%LOCALAPPDATA%\多号管家"),
+roots = [os.path.expandvars(r"%LOCALAPPDATA%\Diehao"),
+         os.path.expandvars(r"%LOCALAPPDATA%\多号管家"),
          os.path.expandvars(r"%LOCALAPPDATA%\Programs\多号管家"),
          os.path.expandvars(r"%ProgramFiles%\多号管家")]
 app_exe = singbox = None
