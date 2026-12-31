@@ -21,10 +21,13 @@ rc = silent_install()
 check("silent install rc=0", rc == 0, f"rc={rc}")
 time.sleep(3)
 
-roots = [os.path.expandvars(r"%LOCALAPPDATA%"), os.path.expandvars(r"%ProgramFiles%")]
+roots = [os.path.expandvars(r"%LOCALAPPDATA%\多号管家"),
+         os.path.expandvars(r"%LOCALAPPDATA%\Programs\多号管家"),
+         os.path.expandvars(r"%ProgramFiles%\多号管家")]
 app_exe = singbox = None
 for root in roots:
-    for p in glob.glob(os.path.join(root, "**", "*.exe"), recursive=True):
+    print("scan", root, os.path.isdir(root), flush=True)
+    for p in glob.glob(os.path.join(root, "*.exe")):
         low = p.lower()
         if "sing-box" in low: singbox = p
         elif "多号管家" in p or "account" in low: app_exe = p
