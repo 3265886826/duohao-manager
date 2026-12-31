@@ -26,3 +26,11 @@ jobs:
           name: duohao-manager-windows-nsis
           path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: E2E test on Windows runner
+        run: python scripts/e2e_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshot
+          path: e2e-screenshot.png
+          if-no-files-found: ignore
