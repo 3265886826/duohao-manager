@@ -1,5 +1,6 @@
 """Windows runner integration test: install, launch, check UI, overwrite install."""
 import ctypes, glob, os, subprocess, sys, time
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 fails = []
 def check(name, ok, detail=""):
